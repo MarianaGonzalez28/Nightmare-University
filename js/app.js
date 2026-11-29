@@ -19,22 +19,22 @@ const EQUIPO = [
 const NIVELES = [
   {
     id: 1,
-    titulo: 'Título del nivel 1',
-    resumen: 'Resumen corto del nivel',
+    titulo: 'El último recorrido',
+    resumen: 'Sobrevivir al exterior de la UTM y encontrar la llave misteriosa.',
     imagen: null,
     texto: [
-      'Aquí va el primer párrafo de la historia del nivel 1. Reemplázalo con la narrativa de tu juego.',
-      'Aquí va el segundo párrafo. Puedes agregar o quitar párrafos en esta lista.',
+      'Después de años de tareas, proyectos, desvelos y exámenes, Lira está a un paso de conseguir su título universitario. Sin embargo, esa noche, la universidad no parece ser la misma. Los edificios están sumidos en la oscuridad, los caminos parecen interminables y extrañas figuras deambulan por los alrededores.',
+      'Entre fantasmas, trampas mortales y enormes precipicios, Lira deberá encontrar la manera de avanzar sin caer en las manos de aquello que ahora habita la universidad. Su única esperanza parece ser una misteriosa llave que se encuentra al final del recorrido. Pero esa llave no es una salida… es el comienzo de algo mucho peor.',
     ],
   },
   {
     id: 2,
-    titulo: 'Título del nivel 2',
-    resumen: 'Resumen corto del nivel',
+    titulo: 'El precio de graduarse',
+    resumen: 'Sobrevivir al edificio en ruinas y derrotar al profesor para conseguir el título.',
     imagen: null,
     texto: [
-      'Aquí va el primer párrafo de la historia del nivel 2.',
-      'Aquí va el segundo párrafo del nivel 2.',
+      'Al usar la llave, Lira es transportada al interior de uno de los edificios de la universidad. Lo que alguna vez fueron salones, pasillos y espacios de estudio ahora son ruinas. El lugar está lleno de peligros: fantasmas, zombis, trampas y abismos que parecen no tener fin.Lira tendrá que sobrevivir una vez más, enfrentándose a todo lo que se interponga en su camino. Sin embargo, al final del edificio la espera alguien que parece conocerla demasiado bien: un profesor.',
+      'Él guarda el último obstáculo y, aparentemente, también su título universitario. Lira tendrá que enfrentarlo y derrotarlo si quiere terminar esta pesadilla y conseguir aquello por lo que tanto ha luchado.¿Será realmente el final de su carrera universitaria… o el examen más difícil de su vida?',
     ],
   },
 ];

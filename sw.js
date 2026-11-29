@@ -1,14 +1,11 @@
-// sw.js - Service Worker con Precaché e Intercepción Fetch (estrategia Cache First)
-//
-// IMPORTANTE: cada vez que cambies cualquier archivo de la app,
-// sube el número de la versión (v1 → v2). Así el navegador borra la caché
-// vieja y descarga los archivos nuevos. Con Cache First, si no lo haces,
-// seguirás viendo la versión guardada.
+// sw.js - Service Worker de Nightmare University
+// Estrategia: Cache First (primero busca en caché, si no está va a internet)
 
-const CACHE_NAME = 'nightmare-university-shell-v15';
+// Si cambio algún archivo de la app, subo la versión (v16, v17...)
+const CACHE_NAME = 'nightmare-university-shell-v16';
 
-// Rutas relativas: así la app funciona en la raíz (localhost) o dentro de una carpeta
-const STATIC_ASSETS = [
+// Archivos que se guardan al instalar la app
+const archivos = [
     './',
     'index.html',
     'css/style.css',
@@ -19,64 +16,54 @@ const STATIC_ASSETS = [
     'images/logo512.png',
     'images/Hector.png',
     'images/Mariana.png',
-    // La librería idb también se guarda, para que IndexedDB funcione sin conexión
     'https://cdn.jsdelivr.net/npm/idb@7.1.1/build/umd.js'
 ];
 
-// FASE DE INSTALACIÓN (Precaché del App Shell)
+// INSTALL: guarda los archivos en la caché
 self.addEventListener('install', event => {
     event.waitUntil(
-        caches.open(CACHE_NAME)
-            .then(cache => {
-                console.log('SW: Guardando recursos estáticos en la caché...');
-                // Uno por uno: si falta algún archivo (por ejemplo una imagen todavía no
-                // copiada), los demás sí se guardan y el service worker se instala igual.
-                return Promise.all(
-                    STATIC_ASSETS.map(recurso =>
-                        cache.add(new Request(recurso, { cache: 'reload' })).catch(() => console.warn('SW: No se pudo guardar ->', recurso))                    )
-                );
-            })
-            .then(() => {
-                console.log('SW: Archivos almacenados.');
-                return self.skipWaiting();
-            })
+        caches.open(CACHE_NAME).then(cache => {
+            console.log('SW: Guardando archivos en la caché...');
+            // Se guardan uno por uno para que, si falla uno, los demás sí se guarden
+            return Promise.all(
+                archivos.map(archivo =>
+                    cache.add(new Request(archivo, { cache: 'reload' }))
+                        .catch(() => console.warn('SW: No se pudo guardar ->', archivo))
+                )
+            );
+        }).then(() => {
+            console.log('SW: Archivos almacenados.');
+            return self.skipWaiting();
+        })
     );
 });
 
-// FASE DE ACTIVACIÓN (Toma de control y limpieza de cachés viejas)
+// ACTIVATE: borra las cachés de versiones anteriores
 self.addEventListener('activate', event => {
     event.waitUntil(
-        caches.keys().then(keys => {
+        caches.keys().then(nombres => {
             return Promise.all(
-                keys.map(key => {
-                    if (key !== CACHE_NAME) {
-                        return caches.delete(key);
-                    }
-                })
+                nombres
+                    .filter(nombre => nombre !== CACHE_NAME)
+                    .map(nombre => caches.delete(nombre))
             );
         }).then(() => self.clients.claim())
     );
 });
 
-// FASE FETCH: Estrategia Cache First (Caché primero con respaldo en Red)
+// FETCH: Cache First
 self.addEventListener('fetch', event => {
-    // Ignora extensiones de Chrome y peticiones que no sean GET
+    // Solo peticiones GET con http o https
     if (!event.request.url.startsWith('http') || event.request.method !== 'GET') return;
 
     event.respondWith(
         caches.match(event.request)
-            .then(responseInCache => {
-                // 1. Si está en caché, lo entrega desde el disco
-                if (responseInCache) {
-                    return responseInCache;
-                }
-
-                // 2. Si no está en caché, lo busca en internet
-                return fetch(event.request);
+            .then(respuesta => {
+                // Si está en caché, se usa; si no, se pide a internet
+                return respuesta || fetch(event.request);
             })
-            .catch(async error => {
-                console.error('SW: Sin red y recurso no disponible en caché:', error);
-                // Si era una página, mostramos la principal en vez de un error
+            .catch(async () => {
+                // Sin internet: si era una página, se muestra el inicio guardado
                 if (event.request.mode === 'navigate') {
                     return (await caches.match('index.html')) || (await caches.match('./'));
                 }
