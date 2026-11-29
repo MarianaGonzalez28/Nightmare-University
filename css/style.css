@@ -164,6 +164,15 @@ main:focus { outline: none; }
 .fila-top .puntos { font-weight: 700; }
 .top3-vacio { font-size: 14px; padding: 12px 0; }
 
+/* ---------- EQUIPO ---------- */
+.equipo { margin-top: 32px; display: flex; flex-direction: column; gap: 8px; }
+.equipo-lista { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+.integrante { padding: 20px 12px; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; min-width: 0; }
+.integrante .avatar { overflow: hidden; border-color: var(--morado-claro); background: var(--morado); }
+.avatar img { width: 100%; height: 100%; object-fit: cover; }
+.integrante-nombre { font-size: 16px; overflow-wrap: anywhere; }
+.integrante-rol { font-size: 13px; color: var(--azul-texto); }
+
 /* ---------- HISTORIA ---------- */
 .historia { display: grid; grid-template-columns: 300px 1fr; gap: 32px; }
 .historia aside { display: flex; flex-direction: column; gap: 12px; }
@@ -185,9 +194,36 @@ main:focus { outline: none; }
 .pie { margin-top: auto; }
 
 /* ---------- RANKING ---------- */
-.ranking-cuerpo { display: flex; gap: 32px; align-items: flex-start; }
-.ranking-cuerpo .tabla-caja { flex: 1; }
+.subtitulo-ranking { margin: 4px 0 24px; font-size: 15px; }
 
+/* Podio: 2 · 1 · 3, alineados por abajo; el 1.º es más alto */
+.podio {
+  list-style: none; margin: 0 auto 32px; padding: 0;
+  max-width: 640px;
+  display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px;
+  align-items: end;
+}
+.podio-lugar { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; }
+.podio-avatar {
+  width: 64px; height: 64px; border-radius: 50%;
+  display: grid; place-items: center;
+  border: 3px solid var(--morado-claro); background: var(--morado);
+  font-size: 26px; font-weight: 700;
+}
+.podio-nombre {
+  max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: 15px; color: var(--azul-texto);
+}
+.podio-base {
+  width: 100%; padding: 12px 8px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  border: 3px solid var(--borde); border-radius: var(--radio); background: var(--superficie);
+}
+.podio-num { font-size: 26px; line-height: 1; }
+.podio-pts { font-size: 15px; color: var(--azul-texto); }
+.podio-1 .podio-base { height: 160px; border-color: var(--morado-claro); }
+.podio-2 .podio-base { height: 120px; }
+.podio-3 .podio-base { height: 100px; }
 .tabla-caja {
   border: 2px solid var(--borde); border-radius: var(--radio);
   background: var(--superficie); overflow-x: auto;
@@ -199,12 +235,6 @@ main:focus { outline: none; }
 .tabla tr.yo td { background: var(--azul-fondo); color: var(--azul-texto); font-weight: 700; }
 .tabla td.der, .tabla th.der { text-align: right; }
 .tabla td.vacio { text-align: center; }
-
-.posicion {
-  width: 300px; flex: none; padding: 24px;
-  display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center;
-}
-.posicion-numero { font-size: 48px; line-height: 1.1; }
 
 /* ---------- PERFIL ---------- */
 .perfil { max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
@@ -284,6 +314,7 @@ body.auth .encabezado { display: none; }
 
   .inicio-columnas { grid-template-columns: 1fr; }
   .niveles { grid-template-columns: 1fr; }
+  .equipo-lista { grid-template-columns: 1fr 1fr; }
 
   .historia { grid-template-columns: 1fr; }
   .lista-niveles { flex-direction: row; }
@@ -292,9 +323,10 @@ body.auth .encabezado { display: none; }
   .pie .btn { flex: 1; }
   .empujar { margin-left: 0; flex-basis: 100%; order: -1; }
 
-  .ranking-cuerpo { flex-direction: column-reverse; }
-  .ranking-cuerpo .tabla-caja { width: 100%; }
-  .posicion { width: 100%; }
+  .podio { gap: 8px; }
+  .podio-avatar { width: 52px; height: 52px; font-size: 22px; }
+  .podio-nombre { font-size: 13px; }
+  .podio-pts { font-size: 13px; }
 
 
   .vista.auth { flex-direction: column; }

@@ -8,7 +8,7 @@ Sirve en computadora y se adapta a móvil (el menú pasa a la parte de abajo).
 ```
 Nightmare-University/
 ├── css/style.css      → estilos y paleta de colores
-├── images/            → logo.png, tulipan192.png, tulipan512.png y las que agregues
+├── images/            → logo.png, logo192.png, logo512.png y las que agregues
 ├── js/
 │   ├── db.js          → datos: puntajes, cuentas y sesión (IndexedDB con la librería idb)
 │   └── app.js         → pantallas, navegación, formularios y conexión con el juego
@@ -36,8 +36,7 @@ Se conservaron las piezas del ejemplo y se cambió lo demás:
 - Jugar **no requiere cuenta**. Al terminar los dos niveles se pide **solo el nombre** y se registra el puntaje.
 - El **login y el registro son aparte**: sirven para la cuenta (pantalla Perfil), pero los puntajes no dependen de ella.
 - Cada partida terminada es una fila del ranking; el mismo nombre puede aparecer varias veces.
-- "Tu posición" muestra el último puntaje registrado desde ese equipo.
-
+- El ranking muestra un podio con los 3 mejores puntajes y una tabla del 4.º al 10.º lugar.
 ## Cómo probarla
 
 Una PWA necesita abrirse desde un servidor (no con doble clic al archivo). Cualquiera de estas opciones:

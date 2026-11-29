@@ -5,6 +5,14 @@
    Los datos vienen de db.js (objeto DB).
    ========================================================== */
 
+   // Equipo de desarrollo (cambia nombres y roles; "foto" es opcional: 'images/ana.png')
+const EQUIPO = [
+  { nombre: 'Emiliano Chavéz Manriquez', rol: 'Programador principal / Desarrollador' },
+  { nombre: 'Hector Manuel Real Jaimes', rol: 'Segundo programador / Desarrollador', foto: 'images/Hector.png' },
+  { nombre: 'Victor Hugo Gaona Tapia', rol: 'Diseñador gráfico / Ilustrador' },
+  { nombre: 'Mariana Edith González Ponce', rol: 'Programadora web y móvil', foto: 'images/Mariana.png' },
+];
+
 /* ---------- 1. CONTENIDO DEL JUEGO (edítalo aquí) ----------
    - imagen: ruta de una imagen dentro de /images, por ejemplo 'images/nivel1.png'.
      Si es null se muestra el recuadro azul de relleno de los mockups. */
@@ -90,6 +98,7 @@ function filaVacia(columnas, mensaje) {
 
 /* ---------- 5. Pantallas ---------- */
 async function pintarInicio() {
+  pintarEquipo();
   const niveles = $('#inicio-niveles');
   niveles.replaceChildren();
   for (const n of NIVELES) {
@@ -113,6 +122,27 @@ async function pintarInicio() {
       crear('b', 'puntos', formatoPuntos(f.puntos)),
     );
     top3.append(li);
+  }
+}
+
+function pintarEquipo() {
+  const lista = $('#inicio-equipo');
+  lista.replaceChildren();
+  for (const p of EQUIPO) {
+    const li = crear('li', 'tarjeta integrante');
+    let avatar;
+    if (p.foto) {
+      avatar = crear('span', 'avatar avatar-grande');
+      const img = crear('img');
+      img.src = p.foto;
+      img.alt = '';
+      avatar.append(img);
+    } else {
+      avatar = crear('span', 'avatar avatar-grande', p.nombre[0]);
+    }
+    avatar.setAttribute('aria-hidden', 'true');
+    li.append(avatar, crear('b', 'integrante-nombre', p.nombre), crear('span', 'integrante-rol', p.rol));
+    lista.append(li);
   }
 }
 
@@ -146,43 +176,35 @@ function pintarHistoria() {
 
 async function pintarRanking() {
   const filas = await DB.ranking();
-  const mio = await DB.miUltimoPuntaje();
 
-  const cuerpo = $('#ranking-filas');
-  cuerpo.replaceChildren();
-  if (!filas.length) cuerpo.append(filaVacia(5, 'Aún no hay puntajes.'));
-
-  for (const f of filas.slice(0, 15)) {
-    const tr = crear('tr');
-    if (mio && f.id === mio.id) tr.className = 'yo';
-
-    const tdAccion = crear('td', 'der');
-    const btnEliminar = crear('button', 'btn btn-azul', 'Eliminar');
-    btnEliminar.type = 'button';
-    btnEliminar.style.padding = '0.3rem 0.6rem';
-    btnEliminar.style.fontSize = '0.8rem';
-    btnEliminar.addEventListener('click', async () => {
-      await DB.eliminarPuntaje(f.id);
-      aviso(`Puntaje de ${f.nombre} eliminado.`);
-      await pintarRanking();
-    });
-    tdAccion.append(btnEliminar);
-
-    tr.append(
-      celda(String(f.posicion)),
-      celda(f.nombre),
-      celda(formatoPuntos(f.puntos)),
-      celda(formatoFecha(f.fecha), 'der'),
-      tdAccion
+  // --- Podio: orden visual 2 · 1 · 3 (el 1.º queda en medio y más alto) ---
+  const podio = $('#ranking-podio');
+  podio.replaceChildren();
+  for (const lugar of [2, 1, 3]) {
+    const f = filas[lugar - 1]; // puede no existir si hay menos de 3 puntajes
+    const li = crear('li', `podio-lugar podio-${lugar}`);
+    const avatar = crear('span', 'podio-avatar', f ? f.nombre[0] : '?');
+    avatar.setAttribute('aria-hidden', 'true');
+    const nombre = crear('span', 'podio-nombre', f ? f.nombre : 'Sin jugador');
+    const base = crear('div', 'podio-base');
+    base.append(
+      crear('b', 'podio-num', String(lugar)),
+      crear('span', 'podio-pts', f ? formatoPuntos(f.puntos) : '----'),
     );
-    cuerpo.append(tr);
+    li.append(avatar, nombre, base);
+    podio.append(li);
   }
 
-  // Tarjeta "Tu posición": el último puntaje que se registró desde este equipo
-  $('#ranking-pos').textContent = mio ? `#${mio.posicion}` : '—';
-  $('#ranking-pts').textContent = mio
-    ? `${mio.nombre} · ${formatoPuntos(mio.puntos)} puntos`
-    : 'Termina el juego para entrar al ranking';
+  // --- Tabla: del 4.º al 10.º lugar ---
+  const resto = filas.slice(3, 10);
+  $('#ranking-resto').hidden = resto.length === 0;
+  const cuerpo = $('#ranking-filas');
+  cuerpo.replaceChildren();
+  for (const f of resto) {
+    const tr = crear('tr');
+    tr.append(celda(String(f.posicion)), celda(f.nombre), celda(formatoPuntos(f.puntos)), celda(formatoFecha(f.fecha), 'der'));
+    cuerpo.append(tr);
+  }
 }
 
 function pintarPerfil() {
@@ -344,35 +366,6 @@ function configurarEventos() {
       e.target.reset();
       aviso(`Bienvenido, ${nombre}.`);
       irA('inicio');
-    } catch (ex) {
-      error.textContent = ex.message;
-    }
-  });
-
-  // Formulario manual para agregar puntajes (Semana 8 Offline)
-  // Formulario manual con Background Sync (Semana 9)
-  $('#form-puntaje-manual').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const error = $('#puntaje-manual-error');
-    error.textContent = '';
-    const datos = Object.fromEntries(new FormData(e.target));
-
-    try {
-      // 1. Guardamos en IndexedDB para actualizar el feed visual de inmediato
-      const registro = await DB.guardarPuntaje(datos.nombre, Number(datos.puntos));
-
-      // 2. Si estamos sin conexión (o usando SyncManager), encolamos en sync-posts
-      if ('serviceWorker' in navigator && 'SyncManager' in window) {
-        await DB.encolarPuntajeOffline(registro);
-        const reg = await navigator.serviceWorker.ready;
-        await reg.sync.register('sync-puntajes');
-        aviso('Sin conexión: puntaje guardado y encolado en sync-posts.');
-      } else {
-        aviso('Puntaje guardado en IndexedDB.');
-      }
-
-      e.target.reset();
-      await pintarRanking();
     } catch (ex) {
       error.textContent = ex.message;
     }

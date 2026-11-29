@@ -16,10 +16,9 @@
    ========================================================== */
 const DB = (() => {
   const NOMBRE_DB = 'nightmare-university-db';
-  const VERSION_DB = 2
+  const VERSION_DB = 1;
   const TABLA_PUNTAJES = 'puntajes';
   const TABLA_USUARIOS = 'usuarios';
-  const TABLA_SYNC = 'sync-posts';
 
   const CLAVE_SESION = 'sesion-correo';      // localStorage: quién tiene la sesión abierta
   const CLAVE_ULTIMO = 'ultimo-puntaje-id';  // localStorage: último puntaje registrado en este equipo
@@ -36,9 +35,6 @@ const DB = (() => {
       }
       if (!db.objectStoreNames.contains(TABLA_PUNTAJES)) {
         db.createObjectStore(TABLA_PUNTAJES, { keyPath: 'id', autoIncrement: true });
-      }
-      if (!db.objectStoreNames.contains(TABLA_SYNC)) {
-        db.createObjectStore(TABLA_SYNC, { keyPath: 'id', autoIncrement: true });
       }
     },
   });
@@ -94,15 +90,6 @@ const DB = (() => {
     return registro;
   }
 
-  // Guarda el registro en la cola temporal sync-posts para enviarlo cuando vuelva el internet
-  async function encolarPuntajeOffline(registro) {
-    return guardarEnIndexedDB(TABLA_SYNC, {
-      ...registro,
-      estado: 'pendiente',
-      encoladoEn: Date.now()
-    });
-  }
-
   // Lista general ordenada: { id, posicion, nombre, puntos, fecha }
   // Si hay empate, queda arriba quien lo logró primero.
   async function ranking() {
@@ -117,14 +104,6 @@ const DB = (() => {
     const id = Number(localStorage.getItem(CLAVE_ULTIMO));
     if (!id) return null;
     return (await ranking()).find((f) => f.id === id) || null;
-  }
-
-  // Eliminar un puntaje específico por su id (keyPath)
-  async function eliminarPuntaje(id) {
-    await borrarDeIndexedDB(TABLA_PUNTAJES, Number(id));
-    if (Number(localStorage.getItem(CLAVE_ULTIMO)) === Number(id)) {
-      localStorage.removeItem(CLAVE_ULTIMO);
-    }
   }
 
   /* ---------- CUENTAS (login aparte) ---------- */
@@ -217,7 +196,6 @@ const DB = (() => {
 
   return {
     iniciar, guardarPuntaje, ranking, miUltimoPuntaje, borrarDemo,
-    registrarUsuario, iniciarSesion, cerrarSesion, usuarioActual, eliminarPuntaje,encolarPuntajeOffline,
+    registrarUsuario, iniciarSesion, cerrarSesion, usuarioActual,
   };
 })();
-

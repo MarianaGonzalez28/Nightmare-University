@@ -60,6 +60,11 @@
           <ol class="top3" id="inicio-top3"></ol>
         </section>
       </div>
+      <!-- Equipo de desarrollo -->
+      <section class="equipo">
+        <h2 class="etiqueta">Equipo de desarrollo</h2>
+        <ul class="equipo-lista" id="inicio-equipo"></ul>
+      </section>
     </section>
 
     <!-- ========== HISTORIA ========== -->
@@ -85,44 +90,21 @@
     <!-- ========== RANKING (general: suma de los dos niveles) ========== -->
     <section class="vista" id="vista-ranking" data-titulo="Ranking" hidden>
       <h1 class="titulo-pagina">Ranking general</h1>
-      <div class="ranking-cuerpo">
-        <div class="tabla-caja">
-          <table class="tabla">
-            <caption class="solo-lectores">Mejores puntajes</caption>
-            <thead>
-              <tr>
-                <th scope="col">#</th>
-                <th scope="col">Jugador</th>
-                <th scope="col">Puntaje</th>
-                <th scope="col" class="der">Fecha</th>
-                <th scope="col" class="der">Acción</th>
-              </tr>
-            </thead>
-            <tbody id="ranking-filas"></tbody>
-          </table>
-        </div>
+<p class="azul subtitulo-ranking">Puntaje general (Nivel 1 + Nivel 2)</p>
 
-        <aside class="tarjeta posicion">
-          <h2 class="etiqueta">Registrar puntaje (Modo Offline)</h2>
-          <form id="form-puntaje-manual" class="formulario" novalidate>
-            <label class="campo">Nombre del jugador
-              <input type="text" name="nombre" maxlength="20" placeholder="Ej. Mariana" required>
-            </label>
-            <label class="campo">Puntaje obtenido
-              <input type="number" name="puntos" min="0" max="99999" placeholder="Ej. 2850" required>
-            </label>
-            <p class="error" id="puntaje-manual-error" role="alert"></p>
-            <button class="btn btn-primario" type="submit">Guardar</button>
-          </form>
+<!-- Podio: se llena desde app.js (orden visual 2 · 1 · 3) -->
+<ol class="podio" id="ranking-podio" aria-label="Los tres mejores puntajes"></ol>
 
-          <hr style="width:100%; border:0; border-top:1px solid rgba(255,255,255,.1); margin: .5rem 0;">
-
-          <h2 class="etiqueta">Tu posición</h2>
-          <b class="posicion-numero" id="ranking-pos">—</b>
-          <span id="ranking-pts"></span>
-          <button class="btn btn-azul" type="button" data-jugar>Jugar para mejorar</button>
-        </aside>
-      </div>
+<!-- Del 4.º lugar en adelante -->
+<div class="tabla-caja" id="ranking-resto" hidden>
+  <table class="tabla">
+    <caption class="solo-lectores">Siguientes puntajes</caption>
+    <thead>
+      <tr><th scope="col">#</th><th scope="col">Jugador</th><th scope="col">Puntaje</th><th scope="col" class="der">Fecha</th></tr>
+    </thead>
+    <tbody id="ranking-filas"></tbody>
+  </table>
+</div>
     </section>
 
     <!-- ========== PERFIL (la cuenta; los puntajes no dependen de ella) ========== -->
