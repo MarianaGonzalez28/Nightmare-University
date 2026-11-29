@@ -5,7 +5,7 @@
 // vieja y descarga los archivos nuevos. Con Cache First, si no lo haces,
 // seguirás viendo la versión guardada.
 
-const CACHE_NAME = 'nightmare-university-shell-v14';
+const CACHE_NAME = 'nightmare-university-shell-v15';
 
 // Rutas relativas: así la app funciona en la raíz (localhost) o dentro de una carpeta
 const STATIC_ASSETS = [
@@ -33,8 +33,7 @@ self.addEventListener('install', event => {
                 // copiada), los demás sí se guardan y el service worker se instala igual.
                 return Promise.all(
                     STATIC_ASSETS.map(recurso =>
-                        cache.add(recurso).catch(() => console.warn('SW: No se pudo guardar ->', recurso))
-                    )
+                        cache.add(new Request(recurso, { cache: 'reload' })).catch(() => console.warn('SW: No se pudo guardar ->', recurso))                    )
                 );
             })
             .then(() => {
