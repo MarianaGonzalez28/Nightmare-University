@@ -5,7 +5,7 @@
 // vieja y descarga los archivos nuevos. Con Cache First, si no lo haces,
 // seguirás viendo la versión guardada.
 
-const CACHE_NAME = 'nightmare-university-shell-v11';
+const CACHE_NAME = 'nightmare-university-shell-v12';
 
 // Rutas relativas: así la app funciona en la raíz (localhost) o dentro de una carpeta
 const STATIC_ASSETS = [
