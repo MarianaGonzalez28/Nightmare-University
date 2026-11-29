@@ -27,14 +27,14 @@
   "screenshots": [
     {
       "src": "images/captura-escritorio.png",
-      "sizes": "1280x720",
+      "sizes": "2880x1646",
       "type": "image/png",
       "form_factor": "wide",
       "label": "Pantalla de inicio de Nightmare University en escritorio"
     },
     {
       "src": "images/captura-movil.png",
-      "sizes": "720x1280",
+      "sizes": "660x1466",
       "type": "image/png",
       "form_factor": "narrow",
       "label": "Pantalla de inicio de Nightmare University en móvil"
