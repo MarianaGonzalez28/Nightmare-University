@@ -1,80 +1,76 @@
 'use strict';
 
 /* ==========================================================
-   db.js: todo lo que guarda y lee datos en IndexedDB,
-   usando la librería idb (cargada en index.html antes que este archivo).
-   Se usa desde app.js así:  await DB.ranking()
-   ----------------------------------------------------------
-   Hay DOS cosas separadas:
-   1) PUNTAJES: se registran solo con un nombre (sin cuenta).
-      Cada partida completa (los dos niveles) es una fila.
-   2) CUENTAS: registro e inicio de sesión, aparte de los puntajes.
-
-   OJO: los datos viven en el navegador de cada persona.
-   Para un ranking compartido entre jugadores necesitarás
-   un servidor; solo tendrías que cambiar este archivo.
+   db.js:
+   - Puntajes: se leen en tiempo real desde Cloud Firestore
+     (colección "scores" del proyecto nightmareuniversity-4a08b).
+   - Cuentas y respaldo local: IndexedDB (idb).
    ========================================================== */
 const DB = (() => {
+  const FIRESTORE_PROJECT_ID = 'nightmareuniversity-4a08b';
+  const FIRESTORE_SCORES_URL =
+    `https://firestore.googleapis.com/v1/projects/${FIRESTORE_PROJECT_ID}/databases/(default)/documents/scores`;
+
   const NOMBRE_DB = 'nightmare-university-db';
   const VERSION_DB = 1;
   const TABLA_PUNTAJES = 'puntajes';
   const TABLA_USUARIOS = 'usuarios';
 
-  const CLAVE_SESION = 'sesion-correo';      // localStorage: quién tiene la sesión abierta
-  const CLAVE_ULTIMO = 'ultimo-puntaje-id';  // localStorage: último puntaje registrado en este equipo
-  const CLAVE_DEMO = 'demo-sembrado';        // localStorage: ya se crearon los puntajes de ejemplo
+  const CLAVE_SESION = 'sesion-correo';
+  const CLAVE_ULTIMO = 'ultimo-puntaje-id';
   const MAX_NOMBRE = 20;
 
-  /* ---------- Inicialización de la base de datos ---------- */
-  // upgrade() solo corre la primera vez (o al subir VERSION_DB): aquí se crean las "tablas"
-  const dbPromise = idb.openDB(NOMBRE_DB, VERSION_DB, {
-    upgrade(db) {
-      if (!db.objectStoreNames.contains(TABLA_USUARIOS)) {
-        const usuarios = db.createObjectStore(TABLA_USUARIOS, { keyPath: 'correo' });
-        usuarios.createIndex('usuario', 'usuarioMin', { unique: true });
-      }
-      if (!db.objectStoreNames.contains(TABLA_PUNTAJES)) {
-        db.createObjectStore(TABLA_PUNTAJES, { keyPath: 'id', autoIncrement: true });
-      }
-    },
-  });
+  const dbPromise = typeof idb !== 'undefined'
+    ? idb.openDB(NOMBRE_DB, VERSION_DB, {
+        upgrade(db) {
+          if (!db.objectStoreNames.contains(TABLA_USUARIOS)) {
+            const usuarios = db.createObjectStore(TABLA_USUARIOS, { keyPath: 'correo' });
+            usuarios.createIndex('usuario', 'usuarioMin', { unique: true });
+          }
+          if (!db.objectStoreNames.contains(TABLA_PUNTAJES)) {
+            db.createObjectStore(TABLA_PUNTAJES, { keyPath: 'id', autoIncrement: true });
+          }
+        },
+      })
+    : Promise.resolve(null);
 
-  /* ---------- Funciones genéricas (como en el ejemplo del maestro) ---------- */
-
-  // Insertar o actualizar un registro. Devuelve su llave (el id).
   async function guardarEnIndexedDB(tabla, objeto) {
     const db = await dbPromise;
+    if (!db) return Date.now();
     return db.put(tabla, objeto);
   }
 
-  // Obtener todos los registros de una tabla
   async function obtenerDeIndexedDB(tabla) {
     const db = await dbPromise;
+    if (!db) return [];
     return db.getAll(tabla);
   }
 
-  // Borrar un registro por su llave
   async function borrarDeIndexedDB(tabla, llave) {
     const db = await dbPromise;
+    if (!db) return;
     return db.delete(tabla, llave);
   }
 
-  /* ---------- Utilidades de cuentas ---------- */
+  function leerCampo(fields, clave) {
+    const val = fields?.[clave];
+    if (!val) return undefined;
+    if ('stringValue' in val) return val.stringValue;
+    if ('integerValue' in val) return Number(val.integerValue);
+    if ('doubleValue' in val) return Number(val.doubleValue);
+    if ('timestampValue' in val) return Date.parse(val.timestampValue);
+    return undefined;
+  }
 
-  // Nunca guardamos la contraseña tal cual: se guarda su huella SHA-256 con una sal
   async function huella(clave, sal) {
     const datos = new TextEncoder().encode(sal + clave);
     const buffer = await crypto.subtle.digest('SHA-256', datos);
     return [...new Uint8Array(buffer)].map((b) => b.toString(16).padStart(2, '0')).join('');
   }
 
-  // Lo que sí puede ver el resto de la app (sin contraseña ni sal)
   const publico = (u) => ({ correo: u.correo, usuario: u.usuario, creado: u.creado });
 
-  /* ---------- PUNTAJES (sin cuenta, solo nombre) ---------- */
-
-  // ESTA es la función que debe llamar tu juego al terminar los dos niveles:
-  //   await DB.guardarPuntaje('Ana', 2450);   // nombre y puntaje total (nivel 1 + nivel 2)
+  /* ---------- PUNTAJES (Firestore) ---------- */
   async function guardarPuntaje(nombre, puntos) {
     nombre = String(nombre ?? '').trim().replace(/\s+/g, ' ');
     puntos = Number(puntos);
@@ -90,26 +86,63 @@ const DB = (() => {
     return registro;
   }
 
-  // Lista general ordenada: { id, posicion, nombre, puntos, fecha }
-  // Si hay empate, queda arriba quien lo logró primero.
   async function ranking() {
-    const filas = (await obtenerDeIndexedDB(TABLA_PUNTAJES))
-      .sort((a, b) => b.puntos - a.puntos || a.fecha - b.fecha);
-    filas.forEach((f, i) => { f.posicion = i + 1; });
+    const res = await fetch(FIRESTORE_SCORES_URL);
+    if (!res.ok) {
+      throw new Error(`No se pudieron cargar los puntajes (${res.status}).`);
+    }
+
+    const data = await res.json();
+    const docs = Array.isArray(data.documents) ? data.documents : [];
+
+    const filas = docs
+      .map((doc) => {
+        const f = doc.fields || {};
+        const nombre = leerCampo(f, 'playerName') ?? leerCampo(f, 'nombre') ?? 'Jugador';
+        const monedas = leerCampo(f, 'coins') ?? 0;
+        const vidas = leerCampo(f, 'lives') ?? 0;
+        const tiempo = leerCampo(f, 'elapsedTime') ?? 0;
+        const formattedTime = leerCampo(f, 'formattedTime') ?? '';
+        const puntos = leerCampo(f, 'puntos') ?? (monedas * 100 + vidas * 50);
+        const fecha = leerCampo(f, 'createdAt') ?? leerCampo(f, 'fecha') ?? Date.now();
+
+        return {
+          id: doc.name.split('/').pop(),
+          nombre,
+          puntos,
+          monedas,
+          vidas,
+          tiempo,
+          formattedTime,
+          fecha,
+        };
+      })
+      .sort((a, b) => b.puntos - a.puntos || a.tiempo - b.tiempo || a.fecha - b.fecha);
+
+    filas.forEach((f, i) => {
+      f.posicion = i + 1;
+    });
+
     return filas;
   }
 
-  // El último puntaje registrado desde este equipo (para "Tu posición"), o null
   async function miUltimoPuntaje() {
     const id = Number(localStorage.getItem(CLAVE_ULTIMO));
     if (!id) return null;
     return (await ranking()).find((f) => f.id === id) || null;
   }
 
-  /* ---------- CUENTAS (login aparte) ---------- */
+  async function borrarDemo() {
+    const todos = await obtenerDeIndexedDB(TABLA_PUNTAJES);
+    for (const p of todos.filter((x) => x.demo)) {
+      await borrarDeIndexedDB(TABLA_PUNTAJES, p.id);
+    }
+  }
 
+  /* ---------- CUENTAS ---------- */
   async function registrarUsuario({ usuario, correo, clave }) {
     const db = await dbPromise;
+    if (!db) throw new Error('Base de datos local no disponible.');
     correo = correo.trim().toLowerCase();
     usuario = usuario.trim();
 
@@ -135,9 +168,9 @@ const DB = (() => {
 
   async function iniciarSesion(correo, clave) {
     const db = await dbPromise;
+    if (!db) throw new Error('Base de datos local no disponible.');
     correo = correo.trim().toLowerCase();
     const u = await db.get(TABLA_USUARIOS, correo);
-    // El mismo mensaje para "no existe" y "clave mala": no revela qué correos existen
     if (!u || (await huella(clave, u.sal)) !== u.clave) {
       throw new Error('Correo o contraseña incorrectos.');
     }
@@ -153,49 +186,28 @@ const DB = (() => {
     const correo = localStorage.getItem(CLAVE_SESION);
     if (!correo) return null;
     const db = await dbPromise;
+    if (!db) return null;
     const u = await db.get(TABLA_USUARIOS, correo);
-    if (!u) { cerrarSesion(); return null; }
+    if (!u) {
+      cerrarSesion();
+      return null;
+    }
     return publico(u);
   }
 
-  /* ---------- Puntajes de ejemplo ---------- */
-  // Para que el ranking no se vea vacío mientras desarrollas. Se crean una sola vez.
-  // Para quitarlos, abre la consola y escribe:  await DB.borrarDemo()
-
-  const DEMO = [
-    ['Luna', 2690], ['Orion', 2490], ['Nyx', 2275], ['Helios', 2130],
-    ['Vega', 1905], ['Altair', 1780], ['Selene', 1530], ['Draco', 1350],
-  ];
-  const DIA = 24 * 60 * 60 * 1000;
-
-  async function sembrarDemo() {
-    if (localStorage.getItem(CLAVE_DEMO)) return;
-    const db = await dbPromise;
-    if ((await db.count(TABLA_PUNTAJES)) === 0) {
-      for (const [i, [nombre, puntos]] of DEMO.entries()) {
-        await guardarEnIndexedDB(TABLA_PUNTAJES, {
-          nombre, puntos, fecha: Date.now() - (i + 1) * DIA, demo: true,
-        });
-      }
-    }
-    localStorage.setItem(CLAVE_DEMO, '1');
-  }
-
-  async function borrarDemo() {
-    const todos = await obtenerDeIndexedDB(TABLA_PUNTAJES);
-    for (const p of todos.filter((x) => x.demo)) {
-      await borrarDeIndexedDB(TABLA_PUNTAJES, p.id);
-    }
-  }
-
-  // Se llama una vez al arrancar la app
   async function iniciar() {
     await dbPromise;
-    await sembrarDemo();
   }
 
   return {
-    iniciar, guardarPuntaje, ranking, miUltimoPuntaje, borrarDemo,
-    registrarUsuario, iniciarSesion, cerrarSesion, usuarioActual,
+    iniciar,
+    guardarPuntaje,
+    ranking,
+    miUltimoPuntaje,
+    borrarDemo,
+    registrarUsuario,
+    iniciarSesion,
+    cerrarSesion,
+    usuarioActual,
   };
 })();
