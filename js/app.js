@@ -435,3 +435,40 @@ async function arrancar() {
 }
 
 arrancar();
+
+// Al dar clic en un nivel de Inicio, abre ese nivel en Historia
+document.getElementById('inicio-niveles').addEventListener('click', (e) => {
+  const tarjeta = e.target.closest('#inicio-niveles > *');
+  if (!tarjeta) return;
+  const indice = [...tarjeta.parentNode.children].indexOf(tarjeta);
+  location.hash = '#/historia';
+  setTimeout(() => {
+    const niveles = document.querySelectorAll('#historia-lista > *');
+    if (niveles[indice]) niveles[indice].click();
+  }, 50);
+});
+
+// Ojito para mostrar/ocultar contraseña
+const OJO_ABIERTO = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+const OJO_CERRADO = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/><line x1="3" y1="3" x2="21" y2="21"/></svg>';
+
+document.querySelectorAll('input[type="password"]').forEach((input) => {
+  const caja = document.createElement('span');
+  caja.className = 'caja-clave';
+  input.parentNode.insertBefore(caja, input);
+  caja.appendChild(input);
+
+  const boton = document.createElement('button');
+  boton.type = 'button';
+  boton.className = 'ojito';
+  boton.setAttribute('aria-label', 'Mostrar contraseña');
+  boton.innerHTML = OJO_ABIERTO;
+  caja.appendChild(boton);
+
+  boton.addEventListener('click', () => {
+    const estaOculta = input.type === 'password';
+    input.type = estaOculta ? 'text' : 'password';
+    boton.innerHTML = estaOculta ? OJO_CERRADO : OJO_ABIERTO;
+    boton.setAttribute('aria-label', estaOculta ? 'Ocultar contraseña' : 'Mostrar contraseña');
+  });
+});
