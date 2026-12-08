@@ -7,9 +7,9 @@
 
 // Equipo de desarrollo (cambia nombres y roles; "foto" es opcional: 'images/ana.png')
 const EQUIPO = [
-  { nombre: 'Emiliano Chavéz Manriquez', rol: 'Programador principal / Desarrollador', foto: 'images/Emiliano.png' },
+  { nombre: 'Emiliano Chavéz Manriquez', rol: 'Programador principal / Desarrollador', foto: 'images/emiliano.png' },
   { nombre: 'Hector Manuel Real Jaimes', rol: 'Segundo programador / Desarrollador', foto: 'images/Hector.png' },
-  { nombre: 'Victor Hugo Gaona Tapia', rol: 'Diseñador gráfico / Ilustrador', foto: 'images/Victor.png' },
+  { nombre: 'Victor Hugo Gaona Tapia', rol: 'Diseñador gráfico / Ilustrador', foto: 'images/victor.png' },
   { nombre: 'Mariana Edith González Ponce', rol: 'Programadora web y móvil', foto: 'images/Mariana.png' },
 ];
 
