@@ -340,20 +340,14 @@ body.auth .encabezado { display: none; }
 
 /* Portada */
 .portada-arte {
-  max-width: 480px;
-  margin-inline: auto;
-}
-/* Portada */
-.portada-arte {
-  max-width: 480px;
-  margin-inline: auto;
+  width: 520px;
+  max-width: 100%;
+  height: auto;
+  align-self: center;
 }
 .portada-arte img {
   width: 100%;
   height: auto;
-  max-height: 100px;
-  object-fit: cover;
-  border-radius: 12px;
   display: block;
 }
 
