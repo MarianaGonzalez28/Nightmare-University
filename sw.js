@@ -2,7 +2,7 @@
 // Estrategia: Cache First (primero busca en caché, si no está va a internet)
 
 // Si cambio algún archivo de la app, subo la versión (v16, v17...)
-const CACHE_NAME = 'nightmare-university-shell-v18';
+const CACHE_NAME = 'nightmare-university-shell-v19';
 
 // Archivos que se guardan al instalar la app
 const archivos = [
@@ -16,6 +16,10 @@ const archivos = [
     'images/logo512.png',
     'images/Hector.png',
     'images/Mariana.png',
+    'images/fondo_n1.jpeg',
+    'images/fondo_n2.jpeg',
+    'images/victor.png',
+    'images/emiliano.png',
     'https://cdn.jsdelivr.net/npm/idb@7.1.1/build/umd.js'
 ];
 
