@@ -2,7 +2,7 @@
 
 /* ==========================================================
    app.js: navegación entre pantallas y pintado de datos.
-   Los datos de puntajes vienen de db.js (objeto DB -> Firestore).
+   Los datos de puntajes vienen de db.js (Firestore + caché IndexedDB).
    ========================================================== */
 
 // Equipo de desarrollo (cambia nombres y roles; "foto" es opcional: 'images/ana.png')
@@ -143,6 +143,9 @@ async function pintarInicio() {
       );
       top3.append(li);
     }
+    if (DB.esDesdeCache()) {
+      aviso('Sin conexión: mostrando Top 3 desde caché.');
+    }
   } catch (err) {
     console.error('Error al cargar Top 3:', err);
     top3.append(crear('li', 'top3-vacio', 'No se pudo cargar el Top 3.'));
@@ -208,7 +211,7 @@ async function pintarRanking() {
   } catch (err) {
     console.error('Error al cargar ranking:', err);
     tablaCaja.hidden = false;
-    cuerpo.append(filaVacia(6, 'No se pudieron cargar los puntajes desde Firebase.'));
+    cuerpo.append(filaVacia(6, 'No se pudieron cargar los puntajes desde Firebase ni desde caché.'));
     return;
   }
 
@@ -229,7 +232,7 @@ async function pintarRanking() {
     podio.append(li);
   }
 
-  // --- Tabla: del 4.º al 15.º lugar (cambia a filas.slice(0, 20) si quieres ver todos) ---
+  // --- Tabla: del 1.º al 15.º lugar (cambia a filas.slice(0, 20) si quieres ver todos) ---
   const resto = filas.slice(0, 15);
   tablaCaja.hidden = resto.length === 0;
   for (const f of resto) {
@@ -243,6 +246,10 @@ async function pintarRanking() {
       celda(formatoFecha(f.fecha), 'der'),
     );
     cuerpo.append(tr);
+  }
+
+  if (DB.esDesdeCache()) {
+    aviso('Sin conexión: mostrando puntajes guardados en caché.');
   }
 }
 
@@ -349,7 +356,11 @@ function configurarEventos() {
   $('#historia-anterior').addEventListener('click', () => { nivelHistoria = Math.max(1, nivelHistoria - 1); pintarHistoria(); });
   $('#historia-siguiente').addEventListener('click', () => { nivelHistoria = Math.min(NIVELES.length, nivelHistoria + 1); pintarHistoria(); });
 
-  $('#btn-salir').addEventListener('click', () => { DB.cerrarSesion(); aviso('Sesión cerrada.'); irA('inicio'); });
+  $('#btn-salir').addEventListener('click', async () => {
+    await DB.cerrarSesion();
+    aviso('Sesión cerrada.');
+    irA('inicio');
+  });
   $('#btn-olvido').addEventListener('click', () => aviso('Recuperar la contraseña requiere un servidor; aún no está disponible.'));
 
   $('#form-login').addEventListener('submit', async (e) => {
@@ -393,6 +404,13 @@ function configurarEventos() {
     } catch (ex) {
       error.textContent = ex.message;
     }
+  });
+
+  window.addEventListener('online', async () => {
+    aviso('Conexión restablecida. Actualizando puntajes...');
+    const rutaActual = location.hash.replace('#/', '') || 'inicio';
+    if (rutaActual === 'ranking') await pintarRanking();
+    if (rutaActual === 'inicio') await pintarInicio();
   });
 
   configurarDialogoNombre();

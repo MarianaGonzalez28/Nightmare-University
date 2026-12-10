@@ -2,9 +2,12 @@
 
 /* ==========================================================
    db.js:
-   - Puntajes: se leen en tiempo real desde Cloud Firestore
-     (colección "scores" del proyecto nightmareuniversity-4a08b).
-   - Cuentas y respaldo local: IndexedDB (idb).
+   - Puntajes: se leen desde Cloud Firestore (colección "scores"
+     del proyecto nightmareuniversity-4a08b) con respaldo en
+     IndexedDB para funcionar sin conexión y actualizarse al
+     recuperar red.
+   - Cuentas, sesión y caché local: IndexedDB (idb) + respaldo
+     en localStorage para funcionamiento offline.
    ========================================================== */
 const DB = (() => {
   const FIRESTORE_PROJECT_ID = 'nightmareuniversity-4a08b';
@@ -12,13 +15,19 @@ const DB = (() => {
     `https://firestore.googleapis.com/v1/projects/${FIRESTORE_PROJECT_ID}/databases/(default)/documents/scores`;
 
   const NOMBRE_DB = 'nightmare-university-db';
-  const VERSION_DB = 1;
+  const VERSION_DB = 3;
   const TABLA_PUNTAJES = 'puntajes';
   const TABLA_USUARIOS = 'usuarios';
+  const TABLA_CACHE_SCORES = 'cacheScores';
+  const TABLA_CACHE_SESION = 'cacheSesion';
 
   const CLAVE_SESION = 'sesion-correo';
+  const CLAVE_CACHE_USUARIO = 'cache-usuario-activo';
+  const CLAVE_CACHE_USUARIOS_FALLBACK = 'cache-usuarios-fallback';
   const CLAVE_ULTIMO = 'ultimo-puntaje-id';
   const MAX_NOMBRE = 20;
+
+  let ultimoRankingDesdeCache = false;
 
   const dbPromise = typeof idb !== 'undefined'
     ? idb.openDB(NOMBRE_DB, VERSION_DB, {
@@ -29,6 +38,12 @@ const DB = (() => {
           }
           if (!db.objectStoreNames.contains(TABLA_PUNTAJES)) {
             db.createObjectStore(TABLA_PUNTAJES, { keyPath: 'id', autoIncrement: true });
+          }
+          if (!db.objectStoreNames.contains(TABLA_CACHE_SCORES)) {
+            db.createObjectStore(TABLA_CACHE_SCORES, { keyPath: 'id' });
+          }
+          if (!db.objectStoreNames.contains(TABLA_CACHE_SESION)) {
+            db.createObjectStore(TABLA_CACHE_SESION, { keyPath: 'clave' });
           }
         },
       })
@@ -52,6 +67,42 @@ const DB = (() => {
     return db.delete(tabla, llave);
   }
 
+  function leerUsuariosFallback() {
+    try {
+      const raw = localStorage.getItem(CLAVE_CACHE_USUARIOS_FALLBACK);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function guardarUsuariosFallback(lista) {
+    try {
+      localStorage.setItem(CLAVE_CACHE_USUARIOS_FALLBACK, JSON.stringify(lista));
+    } catch {
+      // Ignorar si localStorage no está disponible
+    }
+  }
+
+  async function guardarCacheScores(filas) {
+    const db = await dbPromise;
+    if (!db) return;
+    const tx = db.transaction(TABLA_CACHE_SCORES, 'readwrite');
+    await tx.store.clear();
+    for (const fila of filas) {
+      await tx.store.put(fila);
+    }
+    await tx.done;
+  }
+
+  async function leerCacheScores() {
+    const filas = await obtenerDeIndexedDB(TABLA_CACHE_SCORES);
+    return [...filas]
+      .sort((a, b) => b.puntos - a.puntos || a.tiempo - b.tiempo || a.fecha - b.fecha)
+      .map((f, i) => ({ ...f, posicion: i + 1 }));
+  }
+
   function leerCampo(fields, clave) {
     const val = fields?.[clave];
     if (!val) return undefined;
@@ -62,39 +113,7 @@ const DB = (() => {
     return undefined;
   }
 
-  async function huella(clave, sal) {
-    const datos = new TextEncoder().encode(sal + clave);
-    const buffer = await crypto.subtle.digest('SHA-256', datos);
-    return [...new Uint8Array(buffer)].map((b) => b.toString(16).padStart(2, '0')).join('');
-  }
-
-  const publico = (u) => ({ correo: u.correo, usuario: u.usuario, creado: u.creado });
-
-  /* ---------- PUNTAJES (Firestore) ---------- */
-  async function guardarPuntaje(nombre, puntos) {
-    nombre = String(nombre ?? '').trim().replace(/\s+/g, ' ');
-    puntos = Number(puntos);
-    if (!nombre || nombre.length > MAX_NOMBRE) {
-      throw new Error(`Escribe tu nombre (máximo ${MAX_NOMBRE} caracteres).`);
-    }
-    if (!Number.isFinite(puntos) || puntos < 0) {
-      throw new Error('El puntaje no es válido.');
-    }
-    const registro = { nombre, puntos: Math.round(puntos), fecha: Date.now() };
-    registro.id = await guardarEnIndexedDB(TABLA_PUNTAJES, registro);
-    localStorage.setItem(CLAVE_ULTIMO, String(registro.id));
-    return registro;
-  }
-
-  async function ranking() {
-    const res = await fetch(FIRESTORE_SCORES_URL);
-    if (!res.ok) {
-      throw new Error(`No se pudieron cargar los puntajes (${res.status}).`);
-    }
-
-    const data = await res.json();
-    const docs = Array.isArray(data.documents) ? data.documents : [];
-
+  function normalizarFilasFirestore(docs) {
     const filas = docs
       .map((doc) => {
         const f = doc.fields || {};
@@ -126,6 +145,97 @@ const DB = (() => {
     return filas;
   }
 
+  async function huella(clave, sal) {
+    const datos = new TextEncoder().encode(sal + clave);
+    const buffer = await crypto.subtle.digest('SHA-256', datos);
+    return [...new Uint8Array(buffer)].map((b) => b.toString(16).padStart(2, '0')).join('');
+  }
+
+  const publico = (u) => ({
+    correo: u.correo,
+    usuario: u.usuario,
+    creado: u.creado,
+    ultimoAcceso: u.ultimoAcceso ?? u.creado,
+  });
+
+  async function guardarCacheSesion(usuarioPublico) {
+    try {
+      localStorage.setItem(CLAVE_CACHE_USUARIO, JSON.stringify(usuarioPublico));
+    } catch {
+      // Ignorar si no hay localStorage
+    }
+    await guardarEnIndexedDB(TABLA_CACHE_SESION, {
+      clave: 'activa',
+      usuario: usuarioPublico,
+      actualizado: Date.now(),
+    });
+  }
+
+  async function limpiarCacheSesion() {
+    localStorage.removeItem(CLAVE_SESION);
+    localStorage.removeItem(CLAVE_CACHE_USUARIO);
+    await borrarDeIndexedDB(TABLA_CACHE_SESION, 'activa');
+  }
+
+  async function leerCacheSesion() {
+    const db = await dbPromise;
+    if (db) {
+      const registro = await db.get(TABLA_CACHE_SESION, 'activa');
+      if (registro?.usuario) return registro.usuario;
+    }
+    try {
+      const raw = localStorage.getItem(CLAVE_CACHE_USUARIO);
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /* ---------- PUNTAJES (Firestore + caché IndexedDB) ---------- */
+  async function guardarPuntaje(nombre, puntos) {
+    nombre = String(nombre ?? '').trim().replace(/\s+/g, ' ');
+    puntos = Number(puntos);
+    if (!nombre || nombre.length > MAX_NOMBRE) {
+      throw new Error(`Escribe tu nombre (máximo ${MAX_NOMBRE} caracteres).`);
+    }
+    if (!Number.isFinite(puntos) || puntos < 0) {
+      throw new Error('El puntaje no es válido.');
+    }
+    const registro = { nombre, puntos: Math.round(puntos), fecha: Date.now() };
+    registro.id = await guardarEnIndexedDB(TABLA_PUNTAJES, registro);
+    localStorage.setItem(CLAVE_ULTIMO, String(registro.id));
+    return registro;
+  }
+
+  async function ranking() {
+    try {
+      const res = await fetch(FIRESTORE_SCORES_URL);
+      if (!res.ok) {
+        throw new Error(`No se pudieron cargar los puntajes (${res.status}).`);
+      }
+
+      const data = await res.json();
+      const docs = Array.isArray(data.documents) ? data.documents : [];
+      const filas = normalizarFilasFirestore(docs);
+
+      await guardarCacheScores(filas);
+      ultimoRankingDesdeCache = false;
+      return filas;
+    } catch (err) {
+      const cacheadas = await leerCacheScores();
+      if (cacheadas.length) {
+        ultimoRankingDesdeCache = true;
+        return cacheadas;
+      }
+      ultimoRankingDesdeCache = false;
+      throw err;
+    }
+  }
+
+  function esDesdeCache() {
+    return ultimoRankingDesdeCache;
+  }
+
   async function miUltimoPuntaje() {
     const id = Number(localStorage.getItem(CLAVE_ULTIMO));
     if (!id) return null;
@@ -139,60 +249,123 @@ const DB = (() => {
     }
   }
 
-  /* ---------- CUENTAS ---------- */
+  /* ---------- CUENTAS Y CACHÉ DE SESIÓN ---------- */
   async function registrarUsuario({ usuario, correo, clave }) {
+    correo = String(correo ?? '').trim().toLowerCase();
+    usuario = String(usuario ?? '').trim().replace(/\s+/g, ' ');
+    clave = String(clave ?? '');
+
+    if (usuario.length < 3) {
+      throw new Error('El nombre de usuario necesita al menos 3 caracteres.');
+    }
+    if (!/^\S+@\S+\.\S+$/.test(correo)) {
+      throw new Error('Escribe un correo válido.');
+    }
+    if (clave.length < 6) {
+      throw new Error('La contraseña necesita al menos 6 caracteres.');
+    }
+
     const db = await dbPromise;
-    if (!db) throw new Error('Base de datos local no disponible.');
-    correo = correo.trim().toLowerCase();
-    usuario = usuario.trim();
-
-    if (await db.get(TABLA_USUARIOS, correo)) {
-      throw new Error('Ya existe una cuenta con ese correo.');
-    }
-    if (await db.getFromIndex(TABLA_USUARIOS, 'usuario', usuario.toLowerCase())) {
-      throw new Error('Ese nombre de usuario ya está ocupado.');
-    }
-
     const sal = crypto.randomUUID();
+    const ahora = Date.now();
     const registro = {
       correo,
       usuario,
       usuarioMin: usuario.toLowerCase(),
       sal,
       clave: await huella(clave, sal),
-      creado: Date.now(),
+      creado: ahora,
+      ultimoAcceso: ahora,
     };
-    await db.add(TABLA_USUARIOS, registro);
-    return publico(registro);
+
+    if (db) {
+      if (await db.get(TABLA_USUARIOS, correo)) {
+        throw new Error('Ya existe una cuenta con ese correo.');
+      }
+      if (await db.getFromIndex(TABLA_USUARIOS, 'usuario', usuario.toLowerCase())) {
+        throw new Error('Ese nombre de usuario ya está ocupado.');
+      }
+      await db.add(TABLA_USUARIOS, registro);
+    }
+
+    const fallback = leerUsuariosFallback();
+    if (fallback.some((x) => x.correo === correo)) {
+      throw new Error('Ya existe una cuenta con ese correo.');
+    }
+    if (fallback.some((x) => x.usuarioMin === usuario.toLowerCase())) {
+      throw new Error('Ese nombre de usuario ya está ocupado.');
+    }
+    fallback.push(registro);
+    guardarUsuariosFallback(fallback);
+
+    const perfilPublico = publico(registro);
+    await guardarCacheSesion(perfilPublico);
+    return perfilPublico;
   }
 
   async function iniciarSesion(correo, clave) {
+    correo = String(correo ?? '').trim().toLowerCase();
+    clave = String(clave ?? '');
+
+    if (!correo || !clave) {
+      throw new Error('Escribe tu correo y tu contraseña.');
+    }
+
     const db = await dbPromise;
-    if (!db) throw new Error('Base de datos local no disponible.');
-    correo = correo.trim().toLowerCase();
-    const u = await db.get(TABLA_USUARIOS, correo);
+    let u = db ? await db.get(TABLA_USUARIOS, correo) : null;
+
+    if (!u) {
+      u = leerUsuariosFallback().find((x) => x.correo === correo) || null;
+    }
+
     if (!u || (await huella(clave, u.sal)) !== u.clave) {
       throw new Error('Correo o contraseña incorrectos.');
     }
+
+    const actualizado = { ...u, ultimoAcceso: Date.now() };
+    if (db) {
+      await db.put(TABLA_USUARIOS, actualizado);
+    }
+
+    const fallback = leerUsuariosFallback();
+    const idx = fallback.findIndex((x) => x.correo === correo);
+    if (idx >= 0) {
+      fallback[idx] = actualizado;
+      guardarUsuariosFallback(fallback);
+    }
+
     localStorage.setItem(CLAVE_SESION, correo);
-    return publico(u);
+    const perfilPublico = publico(actualizado);
+    await guardarCacheSesion(perfilPublico);
+    return perfilPublico;
   }
 
-  function cerrarSesion() {
-    localStorage.removeItem(CLAVE_SESION);
+  async function cerrarSesion() {
+    await limpiarCacheSesion();
   }
 
   async function usuarioActual() {
     const correo = localStorage.getItem(CLAVE_SESION);
-    if (!correo) return null;
+    if (!correo) {
+      return leerCacheSesion();
+    }
+
     const db = await dbPromise;
-    if (!db) return null;
-    const u = await db.get(TABLA_USUARIOS, correo);
+    let u = db ? await db.get(TABLA_USUARIOS, correo) : null;
     if (!u) {
-      cerrarSesion();
+      u = leerUsuariosFallback().find((x) => x.correo === correo) || null;
+    }
+
+    if (!u) {
+      const cacheada = await leerCacheSesion();
+      if (cacheada?.correo === correo) return cacheada;
+      await limpiarCacheSesion();
       return null;
     }
-    return publico(u);
+
+    const perfilPublico = publico(u);
+    await guardarCacheSesion(perfilPublico);
+    return perfilPublico;
   }
 
   async function iniciar() {
@@ -203,6 +376,7 @@ const DB = (() => {
     iniciar,
     guardarPuntaje,
     ranking,
+    esDesdeCache,
     miUltimoPuntaje,
     borrarDemo,
     registrarUsuario,

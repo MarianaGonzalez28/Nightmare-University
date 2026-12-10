@@ -1,8 +1,9 @@
+
+// Si cambio algún archivo de la app, subo la versión (v16, v17...)
 // sw.js - Service Worker de Nightmare University
 // Estrategia: Cache First (primero busca en caché, si no está va a internet)
 
-// Si cambio algún archivo de la app, subo la versión (v16, v17...)
-const CACHE_NAME = 'nightmare-university-shell-v25';
+const CACHE_NAME = 'nightmare-university-shell-v27';
 
 // Archivos que se guardan al instalar la app
 const archivos = [
