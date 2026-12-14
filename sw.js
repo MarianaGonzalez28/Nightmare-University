@@ -3,7 +3,7 @@
 // sw.js - Service Worker de Nightmare University
 // Estrategia: Cache First (primero busca en caché, si no está va a internet)
 
-const CACHE_NAME = 'nightmare-university-shell-v30';
+const CACHE_NAME = 'nightmare-university-shell-v31';
 
 // Archivos que se guardan al instalar la app
 const archivos = [
@@ -82,4 +82,80 @@ self.addEventListener('fetch', event => {
                 return Response.error();
             })
     );
+});
+
+/* ===== Sincronización offline: cola sync-posts -> Cloud Firestore ===== */
+const FIREBASE_PROJECT_ID = 'nightmareuniversity-4a08b';
+const URL_POSTS = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents/posts`;
+
+function pedir(peticion) {
+    return new Promise((ok, mal) => {
+        peticion.onsuccess = () => ok(peticion.result);
+        peticion.onerror = () => mal(peticion.error);
+    });
+}
+
+function abrirBase() {
+    const peticion = indexedDB.open('nightmare-posts-db', 2);
+    peticion.onupgradeneeded = () => {
+        for (const nombre of ['posts', 'sync-posts']) {
+            if (!peticion.result.objectStoreNames.contains(nombre)) {
+                peticion.result.createObjectStore(nombre, { keyPath: 'id' });
+            }
+        }
+    };
+    return pedir(peticion);
+}
+
+async function enviarPendientes() {
+    const base = await abrirBase();
+    try {
+        const pendientes = await pedir(base.transaction('sync-posts').objectStore('sync-posts').getAll());
+        console.log(`[SW-Sync] Publicaciones pendientes: ${pendientes.length}`);
+
+        for (const p of pendientes) {
+            // Se usa el mismo id local: si ya había llegado, no se duplica
+            const respuesta = await fetch(`${URL_POSTS}?documentId=${p.id}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    fields: {
+                        autor: { stringValue: p.autor },
+                        texto: { stringValue: p.texto },
+                        createdAt: { timestampValue: new Date(p.fecha).toISOString() },
+                    },
+                }),
+            });
+            if (!respuesta.ok && respuesta.status !== 409) {
+                throw new Error(`[SW-Sync] Firestore respondió ${respuesta.status}`);
+            }
+            await pedir(base.transaction('sync-posts', 'readwrite').objectStore('sync-posts').delete(p.id));
+            console.log(`[SW-Sync] Enviado a Firestore: ${p.id}`);
+        }
+    } finally {
+        base.close();
+        const ventanas = await self.clients.matchAll();
+        ventanas.forEach(v => v.postMessage('cola-actualizada'));
+    }
+}
+
+// Evita que dos sincronizaciones corran al mismo tiempo
+let enCurso = null;
+function sincronizar() {
+    enCurso = enCurso || enviarPendientes().finally(() => { enCurso = null; });
+    return enCurso;
+}
+
+self.addEventListener('sync', event => {
+    if (event.tag === 'sync-posts') {
+        console.log('[SW-Sync] Evento sync recibido');
+        event.waitUntil(sincronizar());
+    }
+});
+
+// Respaldo: botón del header o regreso de la conexión
+self.addEventListener('message', event => {
+    if (event.data === 'sincronizar') {
+        event.waitUntil(sincronizar().catch(e => console.warn('[SW-Sync] Sigue pendiente:', e.message)));
+    }
 });

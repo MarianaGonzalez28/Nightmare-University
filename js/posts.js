@@ -11,9 +11,11 @@ const form = document.querySelector('#form-post');
 const error = document.querySelector('#post-error');
 
 // Base local aparte, para no mezclarla con la de usuarios y puntajes
-const local = window.idb.openDB('nightmare-posts-db', 1, {
+const local = window.idb.openDB('nightmare-posts-db', 2, {
   upgrade(base) {
-    base.createObjectStore('posts', { keyPath: 'id' });
+    for (const nombre of ['posts', 'sync-posts']) {
+      if (!base.objectStoreNames.contains(nombre)) base.createObjectStore(nombre, { keyPath: 'id' });
+    }
   },
 });
 
@@ -46,7 +48,10 @@ export async function recargarFeed() {
 
 // El feed SIEMPRE se dibuja con lo que hay en IndexedDB
 async function renderizar() {
-  const posts = await (await local).getAll('posts');
+  const base = await local;
+  const enCola = (await base.getAll('sync-posts')).map((p) => ({ ...p, sinRed: true }));
+  const posts = (await base.getAll('posts')).filter((p) => !enCola.some((c) => c.id === p.id));
+  posts.push(...enCola);
   posts.sort((a, b) => b.fecha - a.fecha);
 
   const visibles = posts.filter((p) => normalizar(`${p.autor} ${p.texto}`).includes(filtro));
@@ -65,6 +70,7 @@ async function renderizar() {
       crear('p', null, p.texto),
       crear('span', 'azul', p.pendiente ? `${fecha} (enviando)` : fecha),
     );
+    if (p.sinRed) tarjeta.append(crear('span', 'insignia', 'Pendiente de red'));
     return tarjeta;
   }));
 }
@@ -128,6 +134,12 @@ form.addEventListener('submit', (e) => {
     error.textContent = 'Escribe tu nombre y un mensaje.';
     return;
   }
+  if (!navigator.onLine) {
+    encolar(autor, texto).catch((err) => console.error('No se pudo encolar:', err));
+    form.reset();
+    modal.close();
+    return;
+  }
   // Sin await: onSnapshot muestra la tarjeta antes de que responda el servidor
   addDoc(collection(db, 'posts'), { autor, texto, createdAt: serverTimestamp() })
     .catch((err) => {
@@ -136,4 +148,28 @@ form.addEventListener('submit', (e) => {
     });
   form.reset();
   modal.close();
+});
+
+// 4) Cola sin conexión (la envía sw.js)
+async function encolar(autor, texto) {
+  await (await local).put('sync-posts', { id: crypto.randomUUID(), autor, texto, fecha: Date.now() });
+  await renderizar();
+  const registro = await navigator.serviceWorker.ready;
+  await registro.sync?.register('sync-posts');
+}
+
+async function pedirSincronizacion() {
+  const registro = await navigator.serviceWorker.ready;
+  registro.active.postMessage('sincronizar');
+}
+
+window.addEventListener('online', pedirSincronizacion);
+document.querySelector('#btn-sync').addEventListener('click', pedirSincronizacion);
+navigator.serviceWorker.addEventListener('message', (e) => {
+  if (e.data === 'cola-actualizada') renderizar();
+});
+if (navigator.onLine) pedirSincronizacion();
+
+document.querySelector('#btn-flotante').addEventListener('click', () => {
+  document.querySelector('#btn-nuevo-post').click();
 });
