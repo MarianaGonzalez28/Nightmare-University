@@ -265,6 +265,7 @@ const RUTAS = {
   inicio: pintarInicio,
   historia: pintarHistoria,
   ranking: pintarRanking,
+  muro: null, // lo pinta posts.js
   perfil: pintarPerfil,
   login: null,
   registro: null,

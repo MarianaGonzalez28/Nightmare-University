@@ -15,7 +15,7 @@ const DB = (() => {
     `https://firestore.googleapis.com/v1/projects/${FIRESTORE_PROJECT_ID}/databases/(default)/documents/scores`;
 
   const NOMBRE_DB = 'nightmare-university-db';
-  const VERSION_DB = 3;
+  const VERSION_DB = 4;
   const TABLA_PUNTAJES = 'puntajes';
   const TABLA_USUARIOS = 'usuarios';
   const TABLA_CACHE_SCORES = 'cacheScores';

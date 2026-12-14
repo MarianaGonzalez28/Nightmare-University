@@ -27,6 +27,7 @@
       <a href="#/inicio" data-ruta="inicio">Inicio</a>
       <a href="#/historia" data-ruta="historia">Historia</a>
       <a href="#/ranking" data-ruta="ranking">Ranking</a>
+      <a href="#/muro" data-ruta="muro">Muro</a>
       <a href="#/perfil" data-ruta="perfil">Perfil</a>
     </nav>
   </header>
@@ -112,6 +113,16 @@
     <tbody id="ranking-filas"></tbody>
   </table>
 </div>
+    </section>
+
+    <!-- ========== MURO (publicaciones en tiempo real) ========== -->
+    <section class="vista" id="vista-muro" data-titulo="Muro" hidden>
+      <div class="muro">
+        <h1 class="titulo-pagina">Muro</h1>
+        <button class="btn btn-primario" type="button" id="btn-nuevo-post">Nueva publicación</button>
+        <p class="azul" id="feed-estado" role="status">Conectando…</p>
+        <div id="feed"></div>
+      </div>
     </section>
 
     <!-- ========== PERFIL (la cuenta; los puntajes no dependen de ella) ========== -->
@@ -207,6 +218,24 @@
     </form>
   </dialog>
 
+  <!-- Modal para publicar -->
+  <dialog class="dialogo" id="modal-post" aria-labelledby="modal-post-titulo">
+    <form id="form-post" novalidate>
+      <h2 id="modal-post-titulo">Nueva publicación</h2>
+      <label class="campo">Tu nombre
+        <input type="text" name="autor" maxlength="20" required>
+      </label>
+      <label class="campo">Mensaje
+        <textarea name="texto" rows="4" maxlength="280" required></textarea>
+      </label>
+      <p class="error" id="post-error" role="alert"></p>
+      <div class="acciones">
+        <button class="btn btn-primario" type="submit">Publicar</button>
+        <button class="btn btn-azul" type="button" id="post-cancelar">Cancelar</button>
+      </div>
+    </form>
+  </dialog>
+
   <!-- Mensajes cortos (toast) -->
   <div class="aviso" id="aviso" role="status" aria-live="polite"></div>
 
@@ -215,5 +244,6 @@
   <script src="https://cdn.jsdelivr.net/npm/idb@7.1.1/build/umd.js"></script>
   <script src="js/db.js"></script>
   <script src="js/app.js"></script>
+  <script type="module" src="js/posts.js"></script>
 </body>
 </html>

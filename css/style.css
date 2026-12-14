@@ -392,3 +392,16 @@ body.auth .encabezado { display: none; }
   color: inherit;
   cursor: pointer;
 }
+
+/* ===== Muro de publicaciones ===== */
+.muro { max-width: 640px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+.muro .titulo-pagina { margin: 0; }
+.muro .btn { align-self: flex-start; }
+#feed { display: flex; flex-direction: column; gap: 12px; }
+.post { padding: 16px; display: flex; flex-direction: column; gap: 6px; }
+.post p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.campo textarea {
+  padding: 12px 14px; border-radius: var(--radio); resize: vertical;
+  border: 2px solid var(--borde); background: var(--superficie); color: var(--texto);
+  font-family: inherit; font-size: 16px;
+}

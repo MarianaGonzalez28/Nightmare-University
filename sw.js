@@ -3,7 +3,7 @@
 // sw.js - Service Worker de Nightmare University
 // Estrategia: Cache First (primero busca en caché, si no está va a internet)
 
-const CACHE_NAME = 'nightmare-university-shell-v27';
+const CACHE_NAME = 'nightmare-university-shell-v29';
 
 // Archivos que se guardan al instalar la app
 const archivos = [
@@ -12,6 +12,10 @@ const archivos = [
     'css/style.css',
     'js/db.js',
     'js/app.js',
+    'js/firebase-config.js',
+    'js/posts.js',
+    'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js',
+    'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js',
     'manifest.json',
     'images/logo192.png',
     'images/logo512.png',
