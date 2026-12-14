@@ -1,7 +1,7 @@
 // posts.js: Firestore -> onSnapshot -> IndexedDB -> #feed
 import { db } from './firebase-config.js';
 import {
-  collection, addDoc, query, orderBy, onSnapshot, serverTimestamp,
+  collection, addDoc, query, orderBy, onSnapshot, serverTimestamp, getDocsFromServer,
 } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
 
 const feed = document.querySelector('#feed');
@@ -24,17 +24,40 @@ function crear(etiqueta, clase, texto) {
   return e;
 }
 
+let filtro = '';
+const normalizar = (t) => t.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+
+export function filtrarFeed(texto) {
+  filtro = normalizar(texto.trim());
+  return renderizar();
+}
+
+export async function recargarFeed() {
+  try {
+    const snapshot = await getDocsFromServer(query(collection(db, 'posts'), orderBy('createdAt', 'desc')));
+    await guardarLocal(snapshot);
+    estado.textContent = 'Contenido actualizado.';
+  } catch (e) {
+    console.warn('No se pudo recargar:', e);
+    estado.textContent = 'Sin conexión: mostrando lo guardado.';
+  }
+  await renderizar();
+}
+
 // El feed SIEMPRE se dibuja con lo que hay en IndexedDB
 async function renderizar() {
   const posts = await (await local).getAll('posts');
   posts.sort((a, b) => b.fecha - a.fecha);
 
-  if (!posts.length) {
-    feed.replaceChildren(crear('p', 'azul', 'Aún no hay publicaciones. Escribe la primera.'));
+  const visibles = posts.filter((p) => normalizar(`${p.autor} ${p.texto}`).includes(filtro));
+
+  if (!visibles.length) {
+    const aviso = filtro ? 'No hay publicaciones que coincidan.' : 'Aún no hay publicaciones. Escribe la primera.';
+    feed.replaceChildren(crear('p', 'azul', aviso));
     return;
   }
 
-  feed.replaceChildren(...posts.map((p) => {
+  feed.replaceChildren(...visibles.map((p) => {
     const tarjeta = crear('article', 'tarjeta post');
     const fecha = new Date(p.fecha).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' });
     tarjeta.append(

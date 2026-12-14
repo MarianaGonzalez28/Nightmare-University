@@ -30,7 +30,15 @@
       <a href="#/muro" data-ruta="muro">Muro</a>
       <a href="#/perfil" data-ruta="perfil">Perfil</a>
     </nav>
+    <div class="shell-acciones">
+      <button type="button" class="shell-btn" id="btn-recargar" aria-label="Recargar"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"/></svg></button>
+      <button type="button" class="shell-btn" id="btn-buscar" aria-label="Buscar" aria-expanded="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg></button>
+      <button type="button" class="shell-btn" id="btn-perfil" aria-label="Editar perfil"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></button>
+    </div>
   </header>
+  <div id="barra-busqueda" hidden>
+    <input type="search" id="campo-busqueda" placeholder="Buscar publicaciones…" aria-label="Buscar publicaciones">
+  </div>
 
   <main id="contenido" tabindex="-1">
 
@@ -236,6 +244,27 @@
     </form>
   </dialog>
 
+  <!-- Modal de perfil del App Shell -->
+  <dialog class="dialogo" id="modal-perfil" aria-labelledby="modal-perfil-titulo">
+    <form id="form-perfil" novalidate>
+      <h2 id="modal-perfil-titulo">Mi perfil</h2>
+      <label class="campo">Nombre
+        <input type="text" name="nombre" maxlength="40" required>
+      </label>
+      <label class="campo">Carrera o grupo
+        <input type="text" name="carrera" maxlength="40">
+      </label>
+      <label class="campo">Sobre mí
+        <textarea name="bio" rows="3" maxlength="160"></textarea>
+      </label>
+      <p class="azul" id="perfil-estado" role="status"></p>
+      <div class="acciones">
+        <button class="btn btn-primario" type="submit">Guardar</button>
+        <button class="btn btn-azul" type="button" id="perfil-cerrar">Cerrar</button>
+      </div>
+    </form>
+  </dialog>
+
   <!-- Mensajes cortos (toast) -->
   <div class="aviso" id="aviso" role="status" aria-live="polite"></div>
 
@@ -245,5 +274,8 @@
   <script src="js/db.js"></script>
   <script src="js/app.js"></script>
   <script type="module" src="js/posts.js"></script>
+  <script type="module" src="js/recargar.js"></script>
+  <script type="module" src="js/busqueda.js"></script>
+  <script type="module" src="js/perfil-modal.js"></script>
 </body>
 </html>

@@ -15,7 +15,8 @@ const DB = (() => {
     `https://firestore.googleapis.com/v1/projects/${FIRESTORE_PROJECT_ID}/databases/(default)/documents/scores`;
 
   const NOMBRE_DB = 'nightmare-university-db';
-  const VERSION_DB = 4;
+  const VERSION_DB = 5;
+  const TABLA_PERFIL = 'perfil';
   const TABLA_PUNTAJES = 'puntajes';
   const TABLA_USUARIOS = 'usuarios';
   const TABLA_CACHE_SCORES = 'cacheScores';
@@ -32,6 +33,9 @@ const DB = (() => {
   const dbPromise = typeof idb !== 'undefined'
     ? idb.openDB(NOMBRE_DB, VERSION_DB, {
         upgrade(db) {
+          if (!db.objectStoreNames.contains(TABLA_PERFIL)) {
+            db.createObjectStore(TABLA_PERFIL);
+          }
           if (!db.objectStoreNames.contains(TABLA_USUARIOS)) {
             const usuarios = db.createObjectStore(TABLA_USUARIOS, { keyPath: 'correo' });
             usuarios.createIndex('usuario', 'usuarioMin', { unique: true });
@@ -372,7 +376,20 @@ const DB = (() => {
     await dbPromise;
   }
 
+  /* ---------- PERFIL DEL APP SHELL ---------- */
+  async function guardarPerfil(perfil) {
+    const db = await dbPromise;
+    await db.put(TABLA_PERFIL, perfil, 'usuario_activo');
+  }
+
+  async function leerPerfil() {
+    const db = await dbPromise;
+    return db.get(TABLA_PERFIL, 'usuario_activo');
+  }
+
   return {
+    guardarPerfil,
+    leerPerfil,
     iniciar,
     guardarPuntaje,
     ranking,
